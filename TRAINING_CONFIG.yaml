@@ -1,0 +1,81 @@
+# Study-reported configuration for the HER2 benchmark.
+project:
+  name: CM-MORL
+  conference: ICASSP 2027
+  task: antibody_CDR_H3_optimization
+
+dataset:
+  name: trastuzumab_HER2_DMS
+  unique_sequences: 34049
+  sequence_length: 10
+  alphabet_size: 20
+  positive_rate: 0.262
+
+  split:
+    surrogate: 0.30
+    oracle: 0.55
+    test: 0.15
+    method: stable_sequence_hashing
+
+surrogate:
+  architecture: MLP_ensemble
+  input_features: one_hot
+
+oracle:
+  architecture: gradient_boosted_classifier
+  usage: evaluation_only
+
+generator:
+  architecture: factorized_stochastic_policy
+  approximate_parameters: 3000
+
+reinforcement_learning:
+  algorithm: PPO_style
+  total_rounds: 80
+  batch_size: 256
+  update_epochs: 4
+  clipping_parameter: 0.2
+  baseline_descriptions_in_manuscript:
+    equation_8: moving_average
+    table_1: batch_mean
+
+reward:
+  formulation: multiplicative
+  feasibility_bonus: 0.6
+  developability_weight_max: 0.6
+  uncertainty_gating: enabled
+  gate_function: "exp(-beta_t * sigma(x))"
+
+entropy:
+  initial_coefficient: 0.03
+  final_coefficient: 0.012
+
+curriculum:
+  stage_1:
+    rounds: [1, 15]
+    developability_weight: 0.0
+
+  stage_2:
+    rounds: [16, 40]
+    weight_formula: "0.6 * (t - 16) / 24"
+
+  stage_3:
+    rounds: [41, 80]
+    developability_weight: 0.6
+
+evaluation:
+  seeds: 10
+  surrogate_calls: 20480  # Training samples per seed (80 x 256).
+  top_k: 100
+  ranking: "f_hat_bind * f_dev"
+
+supplementary_evaluation:
+  antigen: PD-1
+  results: EXPERIMENTS.md
+
+statistics:
+  bootstrap_iterations: 10000
+  confidence_level: 0.95
+  bootstrap_method: percentile
+  bootstrap_rng_seed: 42  # Used by scripts/bootstrap_ci.py.
+  resampling_unit: independent_seed
